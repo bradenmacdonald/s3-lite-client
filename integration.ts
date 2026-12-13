@@ -289,6 +289,7 @@ for (
     "yes&no.dat",
     "percent%.txt",
     "foo(bar)",
+    "what%3F#?.txt",
     "1+1+1=3",
     "~backup<crazy>.foo",
   ]
@@ -302,6 +303,8 @@ for (
       await client.putObject(prefix + path, contents);
       const response = await client.getObject(prefix + path);
       assertEquals(await response.text(), contents);
+      const presignedResponse = await fetch(await client.presignedGetObject(prefix + path));
+      assertEquals(await presignedResponse.text(), contents);
       const keys = await Array.fromAsync(client.listObjects({ prefix }), (entry) => entry.key);
       assertEquals(keys, [prefix + path]);
     },
