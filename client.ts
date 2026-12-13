@@ -11,7 +11,7 @@ import {
   type Uint8Array_,
 } from "./helpers.ts";
 import { ObjectUploader, uploadSingleRequest } from "./object-uploader.ts";
-import { type PolicyCondition, presignPostV4, presignV4, signV4 } from "./signing.ts";
+import { awsUriEncode, type PolicyCondition, presignPostV4, presignV4, signV4 } from "./signing.ts";
 import { childText, parse as parseXML } from "./xml-parser.ts";
 
 export interface ClientOptions {
@@ -295,7 +295,6 @@ export class Client {
     headers: Headers;
     host: string;
     path: string;
-    encodedPath: string;
   } {
     const bucketName = this.getBucketName(options);
     const host = this.pathStyle ? this.host : `${bucketName}.${this.host}`;
@@ -310,11 +309,8 @@ export class Client {
       ? `${this.pathPrefix}/${bucketName}/${options.objectName}`
       : `/${options.objectName}`;
     const querySuffix = queryAsString ? `?${queryAsString}` : "";
-    const path = basePath + querySuffix;
-    // For signing, we have to use the path as-is, but for making the request we have to be sure to
-    // escape the '+' and '%' characters, or we'll get signing errors, at least with some S3 servers.
-    const encodedPath = basePath.split("/").map((part) => encodeURIComponent(part)).join("/") + querySuffix;
-    return { headers, host, path, encodedPath };
+    const path = awsUriEncode(basePath, true) + querySuffix;
+    return { headers, host, path };
   }
 
   /**
@@ -339,7 +335,7 @@ export class Client {
     returnBody?: boolean;
   }): Promise<Response> {
     const date = new Date();
-    const { headers, host, path, encodedPath } = this.buildRequestOptions(options);
+    const { headers, host, path } = this.buildRequestOptions(options);
     const statusCode = options.statusCode ?? 200;
 
     if (
@@ -375,7 +371,7 @@ export class Client {
       );
     }
 
-    const fullUrl = `${this.protocol}//${host}${encodedPath}`;
+    const fullUrl = `${this.protocol}//${host}${path}`;
 
     const response = await fetch(fullUrl, {
       method,

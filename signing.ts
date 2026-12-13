@@ -97,8 +97,7 @@ export async function presignV4(request: {
   }
 
   // Information about the future request that we're going to sign:
-  const resource = request.path.split("?")[0];
-  const queryString = request.path.split("?")[1];
+  const [resource, queryString] = request.path.split("?", 2);
   const iso8601Date = makeDateLong(request.date);
   const signedHeaders = getHeadersToSign(request.headers);
   const credential = getCredential(request.accessKey, request.region, request.date);
@@ -117,7 +116,6 @@ export async function presignV4(request: {
   // Signing requires spaces become %20, never + (and S3 does not form-decode '+' back into a space)
   const newQueryString = newQuery.toString().replaceAll("+", "%20");
   const signingPath = resource + "?" + newQueryString;
-  const encodedPath = resource.split("/").map((part) => encodeURIComponent(part)).join("/");
 
   const canonicalRequest = getCanonicalRequest(
     request.method,
@@ -130,7 +128,7 @@ export async function presignV4(request: {
   const signingKey = await getSigningKey(request.date, request.region, request.secretKey);
   const signature = bin2hex(await sha256hmac(signingKey, stringToSign)).toLowerCase();
   // deno-fmt-ignore
-  const presignedUrl = `${request.protocol}//${request.headers.get("Host")}${encodedPath}?${newQueryString}&X-Amz-Signature=${signature}`;
+  const presignedUrl = `${request.protocol}//${request.headers.get("Host")}${signingPath}&X-Amz-Signature=${signature}`;
   return presignedUrl;
 }
 
@@ -194,7 +192,7 @@ function getHeadersToSign(headers: Headers): string[] {
  *   isValidObjectName() before they reach here, so a lone surrogate is a caller error and will
  *   throw a URIError.
  */
-function awsUriEncode(string: string, allowSlashes = false) {
+export function awsUriEncode(string: string, allowSlashes = false) {
   // encodeURIComponent() already does all of the above, using uppercase hex and encoding spaces as
   // %20, except that it leaves these five characters unencoded, which AWS considers reserved.
   const encoded = encodeURIComponent(string)
@@ -226,8 +224,7 @@ function getCanonicalRequest(
     return `${headerKey.toLowerCase()}:${val}`;
   });
 
-  const requestResource = path.split("?")[0];
-  let requestQuery = path.split("?")[1];
+  let [requestResource, requestQuery = ""] = path.split("?", 2);
   if (requestQuery) {
     requestQuery = requestQuery
       .split("&")
@@ -241,14 +238,12 @@ function getCanonicalRequest(
       .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0))
       .map(([key, val]) => key + "=" + val)
       .join("&");
-  } else {
-    requestQuery = "";
   }
 
   // construct the canonical string from these parts:
   return [
     method.toUpperCase(),
-    awsUriEncode(requestResource, true),
+    requestResource,
     requestQuery,
     headersArray.join("\n") + "\n",
     headersToSign.join(";").toLowerCase(),
