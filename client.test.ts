@@ -310,6 +310,23 @@ Deno.test({
 });
 
 Deno.test({
+  name: "getPresignedUrl() keeps '?' in the object name separate from query parameters",
+  fn: async () => {
+    const client = new Client({
+      endPoint: "https://s3.example.com",
+      region: "auto",
+      bucket: "test-bucket",
+      accessKey: "test-access-key",
+      secretKey: "test-secret-key",
+    });
+
+    const url = new URL(await client.presignedGetObject("folder/what%3F (1)#?.txt", { versionId: "v1" }));
+    assertEquals(url.pathname, "/test-bucket/folder/what%253F%20%281%29%23%3F.txt");
+    assertEquals(url.searchParams.get("versionId"), "v1");
+  },
+});
+
+Deno.test({
   name: "getPresignedUrl() can include extra headers in the signature",
   fn: async () => {
     const client = new Client({
