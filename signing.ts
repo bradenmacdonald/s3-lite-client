@@ -13,6 +13,10 @@ const signV4Algorithm = "AWS4-HMAC-SHA256";
 
 /**
  * Generate the Authorization header required to authenticate an S3/AWS request.
+ *
+ * `request.path` must already be URI-encoded (e.g. with `awsUriEncode(path, true)`), followed by
+ * an optional `?` and query string. It is signed exactly as given and must match the path the
+ * request is sent to. A raw object name containing `?` would be split into the wrong path and query.
  */
 export async function signV4(request: {
   headers: Headers;
@@ -70,6 +74,9 @@ export async function signV4(request: {
 
 /**
  * Generate a pre-signed URL
+ *
+ * `request.path` must already be URI-encoded (e.g. with `awsUriEncode(path, true)`), followed by
+ * an optional `?` and query string. It is signed and placed in the URL exactly as given.
  */
 export async function presignV4(request: {
   protocol: "http:" | "https:";
@@ -210,6 +217,10 @@ export function awsUriEncode(string: string, allowSlashes = false) {
  *   <CanonicalHeaders>\n
  *   <SignedHeaders>\n
  *   <HashedPayload>
+ *
+ * @param path the URI-encoded resource path, optionally followed by `?` and the query string. It
+ *   is split at the first `?`, and the resource part is used as the CanonicalURI without being
+ *   encoded again.
  */
 function getCanonicalRequest(
   method: string,
